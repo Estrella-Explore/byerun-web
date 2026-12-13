@@ -1,3 +1,5 @@
+import { jitterOffsetDegrees, pickLoopStart, warpPolygon } from './trackWarp';
+
 const mapModules = import.meta.glob<any>('../assets/maps/*.json', { eager: true });
 
 const CUSTOM_MAPS_KEY = 'byerun.custom_maps';
@@ -311,6 +313,12 @@ export function genTrackPoints(
   }
   if (sanitized.length < 2) return '[]';
 
+  // 每次生成都对原始路径做一次随机拉伸/旋转/低频形变，
+  // 让上传的多边形不再是底图里那条：形状、朝向、位置都有差异。
+  const { points: warpedCoords } = warpPolygon(sanitized);
+  sanitized.length = 0;
+  sanitized.push(...warpedCoords);
+
   const bounds = sanitized.reduce(
     (acc, [lng, lat]) => {
       acc.minLng = Math.min(acc.minLng, lng);
@@ -364,24 +372,28 @@ export function genTrackPoints(
   const baseSpeed = 1000 / (pace * 60);
   const baseSpacing = clampValue(targetDistance / 1200, 4, 8);
   const maxTotalPoints = 4000;
-  const jitter = 0.000003;
+  // 逐点抖动按米给，0.4~1.5 米相当于真实 GPS 在树下/楼间的漂移量级
+  const jitterMeters = 0.4 + Math.random() * 1.1;
+  const centerLatForJitter = (bounds.minLat + bounds.maxLat) / 2;
+  const { dLng: jitterLng, dLat: jitterLat } = jitterOffsetDegrees(centerLatForJitter, jitterMeters);
   const bboxPad = 0.00005;
 
   const addJitter = ([lng, lat]: [number, number]): [number, number] => [
     clampValue(
-      lng + (Math.random() - 0.5) * 2 * jitter,
+      lng + (Math.random() - 0.5) * 2 * jitterLng,
       bounds.minLng - bboxPad,
       bounds.maxLng + bboxPad,
     ),
     clampValue(
-      lat + (Math.random() - 0.5) * 2 * jitter,
+      lat + (Math.random() - 0.5) * 2 * jitterLat,
       bounds.minLat - bboxPad,
       bounds.maxLat + bboxPad,
     ),
   ];
 
-  let segIndex = Math.floor(Math.random() * segments.length);
-  let segOffset = Math.random() * Math.max(1, segments[segIndex].length * 0.6);
+  const start = pickLoopStart(segments.map((segment) => segment.length));
+  let segIndex = start.index;
+  let segOffset = start.offset;
   let lastPoint = addJitter([
     segments[segIndex].from[0] +
       (segments[segIndex].to[0] - segments[segIndex].from[0]) *
