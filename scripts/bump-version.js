@@ -104,6 +104,19 @@ function saveVersionData(data) {
     }
   }
 
+  // package-lock 里也记录了根版本号，不同步会让 npm ci 的「lock 与 package.json 一致」校验失败
+  const packageLockFile = path.join(__dirname, '..', 'app', 'package-lock.json');
+  if (fs.existsSync(packageLockFile)) {
+    try {
+      const lock = JSON.parse(fs.readFileSync(packageLockFile, 'utf-8'));
+      lock.version = data.version;
+      if (lock.packages && lock.packages['']) lock.packages[''].version = data.version;
+      fs.writeFileSync(packageLockFile, JSON.stringify(lock, null, 2) + '\n', 'utf-8');
+    } catch (e) {
+      console.error(`更新 package-lock.json 失败:`, e);
+    }
+  }
+
   // 1. 同步更新 Android build.gradle 中的 versionCode 与 versionName
   const androidGradleFile = path.join(__dirname, '..', 'app', 'android', 'app', 'build.gradle');
   if (fs.existsSync(androidGradleFile)) {
