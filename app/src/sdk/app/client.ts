@@ -141,6 +141,8 @@ export class AppApiClient {
   public onAuthFailure: () => void;
   public deviceResolver: () => DeviceInfo;
   public officialURL: string = 'https://run-lb.tanmasports.com/v1';
+  /** 官方源的同源中继地址（网页端必需，APP 原生端可留空） */
+  public officialRelayURL: string = '';
   public onFallback?: (toUrl: string) => void;
   private pendingGets: Map<string, Promise<any>>;
 
@@ -213,7 +215,7 @@ export class AppApiClient {
           String(error.message || '').includes('Network Error');
 
         const currentBase = String(config?.baseURL || this.baseURL).replace(/\/+$/, '');
-        const officialBase = this.officialURL.replace(/\/+$/, '');
+        const officialBase = this.getOfficialFallbackTarget();
 
         // 当主源不可用且尚未回退过时，自动回退官方源重试一次
         if (
@@ -236,6 +238,11 @@ export class AppApiClient {
         return Promise.reject(error);
       },
     );
+  }
+
+  /** 官方源的实际落地地址：配了同源中继优先走中继，否则直连官方源 */
+  getOfficialFallbackTarget(): string {
+    return (this.officialRelayURL || this.officialURL).replace(/\/+$/, '');
   }
 
   setBaseURL(newUrl: string): void {
@@ -522,7 +529,10 @@ export class AppApiClient {
     const reqHeaders: Record<string, string> = { ...headers };
     if (requestId) reqHeaders['X-Request-Id'] = requestId;
 
-    const isOfficial = this.baseURL.replace(/\/+$/, '') === this.officialURL.replace(/\/+$/, '');
+    const currentBase = this.baseURL.replace(/\/+$/, '');
+    const isOfficial =
+      currentBase === this.officialURL.replace(/\/+$/, '') ||
+      (this.officialRelayURL !== '' && currentBase === this.officialRelayURL.replace(/\/+$/, ''));
     const baseURL = isOfficial ? 'https://api.byerun.top' : this.baseURL;
 
     try {

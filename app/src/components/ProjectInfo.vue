@@ -35,5 +35,5 @@ defineProps({
   community: { type: Object, default: null },
 });
 
-const githubUrl = urls.github || 'https://github.com/yanyaoli/byerun-web';
+const githubUrl = urls.github || 'https://github.com/Estrella-Explore/byerun-web';
 </script>

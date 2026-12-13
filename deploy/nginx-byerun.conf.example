@@ -1,0 +1,38 @@
+# byerun 官方源同源反代（nginx）
+# 放到站点 server{} 里，前端 自定义源 / VITE_OFFICIAL_RELAY_URL 填 https://your.domain/api
+#
+# 目录约定：本项目构建产物 dist/ 由同一 server 提供，/api 反代到官方源，
+# 这样浏览器侧全部同源，CORS 与 preflight 都不再是问题。
+
+location /api/ {
+    # 上游：https://run-lb.tanmasports.com/v1/
+    proxy_pass https://run-lb.tanmasports.com/v1/;
+    proxy_ssl_server_name on;
+    proxy_ssl_name run-lb.tanmasports.com;
+    proxy_set_header Host run-lb.tanmasports.com;
+    proxy_http_version 1.1;
+    proxy_read_timeout 30s;
+    proxy_connect_timeout 10s;
+
+    # 只透传业务头，避免把浏览器 ORIGIN/REFERER 带给上游触发风控；
+    # Origin 固定成上游自身，与 Cloudflare Worker 版保持一致
+    proxy_set_header Origin "https://run-lb.tanmasports.com";
+    proxy_set_header Referer "";
+    # UA 原样透传客户端，不自己造一个
+
+    # 同源部署其实不需要下面这段；若反代域名与页面域名不同，靠它兜住 CORS
+    add_header Access-Control-Allow-Origin  $http_origin always;
+    add_header Access-Control-Allow-Credentials true always;
+    add_header Access-Control-Allow-Methods "GET,POST,PUT,DELETE,OPTIONS" always;
+    add_header Access-Control-Allow-Headers "appKey,sign,token,content-type,accept,authorization" always;
+    add_header Vary Origin always;
+
+    if ($request_method = OPTIONS) {
+        add_header Access-Control-Allow-Origin  $http_origin always;
+        add_header Access-Control-Allow-Credentials true always;
+        add_header Access-Control-Allow-Methods "GET,POST,PUT,DELETE,OPTIONS" always;
+        add_header Access-Control-Allow-Headers "appKey,sign,token,content-type,accept,authorization" always;
+        add_header Content-Length 0;
+        return 204;
+    }
+}

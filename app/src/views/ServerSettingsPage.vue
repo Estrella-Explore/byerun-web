@@ -98,6 +98,13 @@
                 <div class="text-xs font-mono text-[var(--muted)] mt-1 truncate">
                   {{ PROXY_SERVER_URL }}
                 </div>
+                <div
+                  v-if="latencies.proxy.message && !latencies.proxy.loading && !latencies.proxy.ok"
+                  class="text-[11px] text-rose-500 dark:text-rose-400 mt-1 flex items-start gap-1 break-all"
+                >
+                  <i class="ri-information-line text-xs shrink-0 mt-0.5"></i>
+                  <span>{{ latencies.proxy.message }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -138,17 +145,34 @@
                   </span>
                 </div>
                 <div class="text-xs font-mono text-[var(--muted)] mt-1 truncate">
-                  {{ OFFICIAL_SERVER_URL }}
+                  {{ officialEffectiveUrl }}
                 </div>
-                <!-- 官方源说明：网页端不支持 -->
-                <div class="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1 font-medium">
+                <div
+                  v-if="hasOfficialRelay"
+                  class="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1 font-medium"
+                >
+                  <i class="ri-link text-xs shrink-0"></i>
+                  <span>经同源中继访问（VITE_OFFICIAL_RELAY_URL 已配置）</span>
+                </div>
+                <div
+                  v-if="latencies.official.message && !latencies.official.loading && !latencies.official.ok"
+                  class="text-[11px] text-rose-500 dark:text-rose-400 mt-1 flex items-start gap-1 break-all"
+                >
+                  <i class="ri-information-line text-xs shrink-0 mt-0.5"></i>
+                  <span>{{ latencies.official.message }}</span>
+                </div>
+                <!-- 官方源说明：未配置中继时网页端不支持 -->
+                <div
+                  v-if="!hasOfficialRelay"
+                  class="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1 font-medium"
+                >
                   <i class="ri-error-warning-line text-xs shrink-0"></i>
                   <span>网页端不支持（受浏览器跨域 CORS 策略限制，仅在 APP 移动端可用）</span>
                 </div>
                 <!-- 自动回退说明 -->
                 <div class="text-[11px] text-[var(--muted)] flex items-center gap-1 mt-1">
                   <i class="ri-shield-check-line text-xs shrink-0 text-emerald-500"></i>
-                  <span>代理源异常或不可用时，系统将自动无缝回退至官方源保障连通</span>
+                  <span>代理源异常或不可用时，系统将自动无缝回退至{{ hasOfficialRelay ? '官方源中继' : '官方源' }}保障连通</span>
                 </div>
               </div>
             </div>
@@ -190,6 +214,13 @@
 
                 <div v-if="customUrl && sourceType !== 'custom'" class="text-xs font-mono text-[var(--muted)] mt-1 truncate">
                   {{ customUrl }}
+                </div>
+                <div
+                  v-if="latencies.custom.message && !latencies.custom.loading && !latencies.custom.ok"
+                  class="text-[11px] text-rose-500 dark:text-rose-400 mt-1 flex items-start gap-1 break-all"
+                >
+                  <i class="ri-information-line text-xs shrink-0 mt-0.5"></i>
+                  <span>{{ latencies.custom.message }}</span>
                 </div>
 
                 <!-- 自定义输入框（仅选中时显示） -->
@@ -237,6 +268,13 @@
           <div class="text-xs font-mono text-[var(--muted)] mt-1.5 break-all select-text">
             {{ MESSAGE_SERVER_URL }}
           </div>
+          <div
+            v-if="latencies.message.message && !latencies.message.loading && !latencies.message.ok"
+            class="text-[11px] text-rose-500 dark:text-rose-400 mt-1 flex items-start gap-1 break-all"
+          >
+            <i class="ri-information-line text-xs shrink-0 mt-0.5"></i>
+            <span>{{ latencies.message.message }}</span>
+          </div>
         </div>
       </section>
     </main>
@@ -244,11 +282,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   useServerConfig,
-  OFFICIAL_SERVER_URL,
+  OFFICIAL_RELAY_URL,
+  getOfficialFallbackUrl,
   PROXY_SERVER_URL,
   MESSAGE_SERVER_URL,
   type ServerSourceType,
@@ -278,6 +317,10 @@ const {
 
 const customInput = ref(customUrl.value);
 const isTestingAny = ref(false);
+
+// 官方源在网页端的实际落地地址：配了同源中继就是中继，否则仍是官方源（会被 CORS 拦下）
+const hasOfficialRelay = computed(() => Boolean(OFFICIAL_RELAY_URL));
+const officialEffectiveUrl = computed(() => getOfficialFallbackUrl());
 
 const latencies = ref<{
   proxy: LatencyInfo;
@@ -342,7 +385,7 @@ const testAllNodes = async () => {
   isTestingAny.value = true;
   const tasks: Promise<void>[] = [
     testSingleNode('proxy', () => testConnection(PROXY_SERVER_URL)),
-    testSingleNode('official', () => testConnection(OFFICIAL_SERVER_URL)),
+    testSingleNode('official', () => testConnection(officialEffectiveUrl.value)),
     testSingleNode('message', () => testMessageServerConnection(MESSAGE_SERVER_URL)),
   ];
 

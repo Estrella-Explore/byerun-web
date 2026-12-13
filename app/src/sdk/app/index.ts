@@ -3,8 +3,9 @@ import { clearAuthSessionStorage, getSessionToken } from './session';
 import { AppApiClient, ApiBusinessError } from './client';
 import {
   getActiveApiBaseUrl,
-  onServerChange,
+  OFFICIAL_RELAY_URL,
   OFFICIAL_SERVER_URL,
+  onServerChange,
   useServerConfig,
 } from '@/composables/useServerConfig';
 import { showMessage } from '@/composables/useMessage';
@@ -27,7 +28,7 @@ export const scheduledTaskConfig = {
 };
 
 export const urls = {
-  github: 'https://github.com/yanyaoli/byerun-web',
+  github: 'https://github.com/Estrella-Explore/byerun-web',
 };
 
 function handleAuthFailure(): void {
@@ -48,10 +49,15 @@ export const api: AppApiClient = new AppApiClient({
   onAuthFailure: handleAuthFailure,
 });
 
+// officialURL 保留官方源真实地址，officialRelayURL 才是网页端实际可用的落地地址
 api.officialURL = OFFICIAL_SERVER_URL;
-api.onFallback = () => {
+api.officialRelayURL = OFFICIAL_RELAY_URL;
+api.onFallback = (toUrl) => {
   useServerConfig().setFallbackActive(true);
-  showMessage('服务器连接异常，已自动回退至官方源', 'warning');
+  const viaRelay =
+    Boolean(OFFICIAL_RELAY_URL) &&
+    String(toUrl || '').replace(/\/+$/, '') === OFFICIAL_RELAY_URL.replace(/\/+$/, '');
+  showMessage(viaRelay ? '服务器连接异常，已自动回退至官方源中继' : '服务器连接异常，已自动回退至官方源', 'warning');
 };
 
 onServerChange((newUrl) => {
