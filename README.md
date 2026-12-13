@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://byerun.pages.dev" target="_blank" rel="noopener noreferrer">
+  <a href="https://example.com" target="_blank" rel="noopener noreferrer">
     <img width="160" height="160" src="./app/public/favicon.ico" alt="Byerun">
   </a>
 </p>
